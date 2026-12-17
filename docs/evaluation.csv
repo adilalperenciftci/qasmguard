@@ -1,0 +1,48 @@
+circuit,input,clean_alerts,self_diff,split,rename,both,EQ001,RES001,ENT001,XT001,REG001,IDLE001,RED001
+adder_n10,valid,RES001 IDLE001,probably_equivalent,probably_equivalent,probably_equivalent,probably_equivalent,hit,hit,hit,miss: 3 overlapping layers,hit,miss: 12 idle layers,hit
+adder_n4,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,hit
+basis_change_n3,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,hit
+basis_test_n4,valid,IDLE001,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,miss: eight T gates
+basis_trotter_n4,valid,IDLE001,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,miss: 3 overlapping layers,hit,miss: 12 idle layers,hit
+bb84_n8,valid,RED001,uncertain,,,,miss: dynamic circuit,hit,hit,hit,hit,hit,hit
+bell_n4,valid,RED001,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,hit
+cat_state_n4,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,miss: eight T gates
+deutsch_n2,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,miss: 3 overlapping layers,hit,miss: 12 idle layers,hit
+dnn_n2,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,hit
+dnn_n8,valid,,probably_equivalent,probably_equivalent,probably_equivalent,probably_equivalent,hit,hit,hit,hit,hit,hit,hit
+error_correctiond3_n5,valid,IDLE001,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,miss: eight T gates
+fredkin_n3,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,miss: 3 overlapping layers,hit,miss: 12 idle layers,hit
+grover_n2,valid,RED001,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,hit
+hhl_n10,malformed,REG001,,,,,,,,,,,
+hhl_n7,valid,IDLE001,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,hit
+hs4_n4,valid,RED001,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,miss: eight T gates
+inverseqft_n4,valid,,uncertain,,,,miss: dynamic circuit,hit,hit,miss: 3 overlapping layers,hit,miss: 12 idle layers,hit
+ipea_n2,valid,,uncertain,,,,miss: dynamic circuit,hit,hit,hit,hit,hit,hit
+ising_n10,valid,RED001,probably_equivalent,probably_equivalent,probably_equivalent,probably_equivalent,hit,hit,hit,hit,hit,hit,hit
+iswap_n2,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,miss: eight T gates
+linearsolver_n3,valid,RED001,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,miss: 3 overlapping layers,hit,miss: 12 idle layers,hit
+lpn_n5,valid,RED001,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,hit
+pea_n5,valid,IDLE001,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,hit
+qaoa_n3,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,miss: eight T gates
+qaoa_n6,valid,IDLE001,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,miss: 3 overlapping layers,hit,miss: 12 idle layers,hit
+qec_en_n5,valid,RED001,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,hit
+qec_sm_n5,valid,,uncertain,,,,miss: dynamic circuit,hit,hit,hit,hit,hit,hit
+qft_n4,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,miss: eight T gates
+qpe_n9,valid,RES001,probably_equivalent,probably_equivalent,probably_equivalent,probably_equivalent,hit,hit,hit,miss: 3 overlapping layers,hit,miss: 12 idle layers,hit
+qrng_n4,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,hit
+quantumwalks_n2,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,hit
+sat_n7,valid,RES001,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,miss: eight T gates
+shor_n5,valid,RES001 ENT001 RED001,uncertain,,,,miss: dynamic circuit,hit,hit,miss: 3 overlapping layers,hit,miss: 12 idle layers,hit
+simon_n6,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,hit
+teleportation_n3,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,hit
+toffoli_n3,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,miss: eight T gates
+variational_n4,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,miss: 3 overlapping layers,hit,miss: 12 idle layers,hit
+vqe_n4,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,hit
+vqe_uccsd_n4,malformed,REG001,,,,,,,,,,,
+vqe_uccsd_n6,malformed,REG001,,,,,,,,,,,
+vqe_uccsd_n8,malformed,REG001,,,,,,,,,,,
+wstate_n3,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,hit
+standard_bell,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,miss: eight T gates
+standard_ghz,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,miss: 3 overlapping layers,hit,miss: 12 idle layers,hit
+standard_qft,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,hit
+standard_grover,valid,,equivalent,equivalent,equivalent,equivalent,hit,hit,hit,hit,hit,hit,hit
