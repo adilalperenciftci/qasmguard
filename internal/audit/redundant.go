@@ -8,12 +8,14 @@ import (
 	"github.com/adilalperenciftci/qasmguard/internal/sim"
 )
 
+const identityWindow = 12
+
 // identity checks every column on a support of at most two wires. A single
 // phase must fit the whole operation, including superposition inputs.
 func identity(seq []qasm.Op) bool {
 	var wires [2]int
-	var local [6]qasm.Op
-	var targets [6][2]int
+	var local [identityWindow]qasm.Op
+	var targets [identityWindow][2]int
 	n := 0
 	for i, o := range seq {
 		local[i] = o
@@ -90,7 +92,7 @@ func redundant(r *Report, c *qasm.Circuit) {
 				match = prior
 			}
 		}
-		for j := i - 1; match < 0 && j >= max(start, i-5); j-- {
+		for j := i - 1; match < 0 && j >= max(start, i-identityWindow+1); j-- {
 			if identity(c.Ops[j : i+1]) {
 				match = j
 			}

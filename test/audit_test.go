@@ -134,6 +134,23 @@ func TestBroadcastRedundancyFindsEachWire(t *testing.T) {
 		t.Fatal(r.Findings)
 	}
 }
+
+func TestLongIdentityWindows(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		want int
+	}{
+		{strings.Repeat("t q[0];", 8), 1},
+		{strings.Repeat("rx(pi/6) q[1];", 12), 1},
+		{strings.Repeat("rx(pi/6) q[1];", 11), 0},
+		{strings.Repeat("cp(2*pi/9) q[0],q[1];", 9), 1},
+		{strings.Repeat("cp(2*pi/9) q[0],q[1];", 8), 0},
+	} {
+		if got := count(scan(t, tc.body, ""), "RED001"); got != tc.want {
+			t.Errorf("%s got %d, want %d", tc.body, got, tc.want)
+		}
+	}
+}
 func TestRegisterDiagnostic(t *testing.T) {
 	_, err := qasm.Parse(header + "x q[4];")
 	r := audit.Invalid("case.qasm", err)
