@@ -19,6 +19,7 @@ import (
 const seed = 20261217
 
 type outcome struct {
+	insertion, method                        string
 	name                                     string
 	clean                                    []string
 	rawInvalid                               bool
@@ -50,7 +51,7 @@ func lineGraph(t *testing.T, n int) audit.Graph {
 
 // Insert a single X near the middle of a top-level instruction stream.
 // Keep the original source and every QASMBench file unchanged on disk.
-func insertX(t *testing.T, src string, c *qasm.Circuit) string {
+func insertX(t *testing.T, src string, c *qasm.Circuit) (string, string) {
 	t.Helper()
 	var candidates []qasm.Op
 	depth := 0
@@ -74,7 +75,7 @@ func insertX(t *testing.T, src string, c *qasm.Circuit) string {
 		start += strings.IndexByte(src[start:], '\n') + 1
 	}
 	start += op.Column - 1
-	return src[:start] + "x " + c.Label(op.Q[0]) + ";\n" + src[start:]
+	return src[:start] + "x " + c.Label(op.Q[0]) + ";\n" + src[start:], fmt.Sprintf("X on %s before line %d", c.Label(op.Q[0]), op.Line)
 }
 
 // Rewrite a unitary input and its readout into fresh OpenQASM text. Each
@@ -186,11 +187,15 @@ func evaluate(t *testing.T, path string, index int) outcome {
 	if o.base == "different" {
 		o.clean = append(o.clean, "EQ001")
 	}
-	o.inserted = cmp(parseFixture(t, insertX(t, src, c)))
+	change, where := insertX(t, src, c)
+	mod := audit.Diff(path, "variant.qasm", c, parseFixture(t, change), compare.Options{Seed: seed})
+	o.inserted = mod.Status
+	o.insertion = where
+	o.method = mod.Comparison.Method
 	o.caught["EQ001"] = o.inserted == "different"
 	if !o.caught["EQ001"] {
 		if o.inserted == "uncertain" {
-			o.reason["EQ001"] = "dynamic circuit"
+			o.reason["EQ001"] = mod.Comparison.Reason
 		} else {
 			o.reason["EQ001"] = "no mismatch under relabeling"
 		}
@@ -285,13 +290,13 @@ func TestEvaluation(t *testing.T) {
 	var buf bytes.Buffer
 	w := csv.NewWriter(&buf)
 	ids := []string{"EQ001", "RES001", "ENT001", "XT001", "REG001", "IDLE001", "RED001"}
-	w.Write(append([]string{"circuit", "input", "clean_alerts", "self_diff", "split", "rename", "both"}, ids...))
+	w.Write(append([]string{"circuit", "input", "clean_alerts", "self_diff", "split", "rename", "both", "insertion", "insert_status", "method"}, ids...))
 	for _, o := range cases {
 		valid := "valid"
 		if o.rawInvalid {
 			valid = "malformed"
 		}
-		row := []string{o.name, valid, strings.Join(o.clean, " "), o.base, o.split, o.renamed, o.combined}
+		row := []string{o.name, valid, strings.Join(o.clean, " "), o.base, o.split, o.renamed, o.combined, o.insertion, o.inserted, o.method}
 		for _, id := range ids {
 			cell := "hit"
 			if o.rawInvalid {

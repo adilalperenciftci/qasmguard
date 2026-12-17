@@ -53,6 +53,24 @@ func (b *branch) project(o qasm.Op, one bool, prob float64) {
 // Final follows measurement and reset outcomes separately. Mixing the states
 // before testing purity would confuse a classical mixture with entanglement.
 func Final(c *qasm.Circuit) ([]Wire, error) {
+	return evolve(c, nil, nil)
+}
+
+// Distribution sums the probabilities of final classical words. The leftmost
+// character is the most significant bit. Equal histograms alone prove nothing
+// about the action on unobserved wires.
+func Distribution(c *qasm.Circuit, input []complex128) (map[string]float64, error) {
+	if c.N > 10 || c.Bits > 64 {
+		return nil, fmt.Errorf("readout witnesses require at most 10 qubits and 64 bits")
+	}
+	hist := map[string]float64{}
+	if _, err := evolve(c, input, hist); err != nil {
+		return nil, err
+	}
+	return hist, nil
+}
+
+func evolve(c *qasm.Circuit, input []complex128, hist map[string]float64) ([]Wire, error) {
 	if c.N > MaxQubits {
 		return nil, fmt.Errorf("%d qubits exceed the simulation limit of %d", c.N, MaxQubits)
 	}
@@ -64,6 +82,12 @@ func Final(c *qasm.Circuit) ([]Wire, error) {
 	size := 1 << c.N
 	first := branch{v: make([]complex128, size), bits: make([]bool, c.Bits), last: make([]int, c.N), weight: 1}
 	first.v[0] = 1
+	if input != nil {
+		if len(input) != size || math.Abs(Norm(input)-1) > 1e-8 {
+			return nil, fmt.Errorf("invalid initial state")
+		}
+		copy(first.v, input)
+	}
 	result := make([]Wire, c.N)
 	for i := range result {
 		first.last[i] = -1
@@ -81,11 +105,14 @@ func Final(c *qasm.Circuit) ([]Wire, error) {
 		}
 		tail--
 	}
-	if slices.Contains(seen, false) {
+	if hist != nil || slices.Contains(seen, false) {
 		tail = len(c.Ops)
 	}
 	pending := []branch{first}
 	work, branches := maxWork, 1
+	if hist != nil {
+		work = 32 << 20
+	}
 	total := 0.0
 	for len(pending) > 0 {
 		last := len(pending) - 1
@@ -145,6 +172,18 @@ func Final(c *qasm.Circuit) ([]Wire, error) {
 			return nil, fmt.Errorf("state norm drifted to %.10g", norm)
 		}
 		total += b.weight
+		if hist != nil {
+			word := make([]byte, len(b.bits))
+			for i, set := range b.bits {
+				z := byte('0')
+				if set {
+					z = '1'
+				}
+				word[len(word)-1-i] = z
+			}
+			hist[string(word)] += b.weight
+			continue
+		}
 		if tail != len(c.Ops) {
 			continue
 		}

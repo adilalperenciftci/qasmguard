@@ -114,11 +114,11 @@ func Compare(a, b *qasm.Circuit, opt Options) Result {
 	}
 	x, err := prepare(a)
 	if err != nil {
-		return unknown("source: " + err.Error())
+		return dynamic(a, b, "source: "+err.Error())
 	}
 	y, err := prepare(b)
 	if err != nil {
-		return unknown("compiled: " + err.Error())
+		return dynamic(a, b, "compiled: "+err.Error())
 	}
 	n := a.N
 	allowed := make([][]bool, n)
