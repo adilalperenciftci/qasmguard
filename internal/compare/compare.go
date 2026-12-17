@@ -299,6 +299,9 @@ func exact(a, b program, allowed [][]bool, tol float64) Result {
 	return r
 }
 func same(x, y qasm.Op, m []int) bool {
+	if x.Name == "U" && x.Controls != 0 && x.Modern != y.Modern {
+		return false
+	}
 	if x.Name != y.Name || x.Inverse != y.Inverse || x.Controls != y.Controls || x.Negative != y.Negative || len(x.Q) != len(y.Q) || !slices.Equal(x.Params, y.Params) {
 		return false
 	}
@@ -321,15 +324,15 @@ func prefix(a, b []qasm.Op, m []int, bound int) int {
 }
 func localize(a, b program, m []int) *Change {
 	x, y := a.gates, b.gates
-	start := prefix(x, y, m, len(x))
-	endA, endB := len(x), len(y)
-	for endA > start && endB > start && same(x[endA-1], y[endB-1], m) {
-		endA--
-		endB--
+	startA, start := matchingEnd(x, y, m, false)
+	trimA, trimB := matchingEnd(x[startA:], y[start:], m, true)
+	endA, endB := len(x)-trimA, len(y)-trimB
+	if endA == startA && endB == start {
+		startA, start, endA, endB = 0, 0, len(x), len(y)
 	}
 	change := &Change{Line: 1, EndLine: 1}
-	if endA > start {
-		change.SourceFirst = start + 1
+	if endA > startA {
+		change.SourceFirst = startA + 1
 		change.SourceLast = endA
 	}
 	if endB > start {

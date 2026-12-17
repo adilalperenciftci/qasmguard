@@ -149,9 +149,6 @@ func sampled(a, b program, allowed [][]bool, opt Options) Result {
 		}
 		tried++
 		remaining--
-		if hint == nil {
-			hint = slices.Clone(m)
-		}
 		// A fixed pilot vector selects a map. The reported trials use fresh draws.
 		var phase complex128
 		var distance float64

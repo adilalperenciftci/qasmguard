@@ -110,7 +110,7 @@ func Scan(file string, c *qasm.Circuit, g Graph) Report {
 				r.add("RES001", "high", at, 0, fmt.Sprintf("%s remains unmeasured with P(1) = %.8g. Check whether it is an output.", name, min(1, w.One)))
 			}
 			if w.Entangled > 1e-9 {
-				r.add("ENT001", "high", at, 0, fmt.Sprintf("%s is entangled with other wires. Minimum purity %.8g, branch weight %.8g.", name, w.MinPurity, min(1, w.Entangled)))
+				r.add("ENT001", "high", at, 0, fmt.Sprintf("%s is entangled in pure branches of total weight %.8g. Minimum purity %.8g.", name, min(1, w.Entangled), w.MinPurity))
 			}
 		}
 	}
@@ -147,6 +147,8 @@ func Diff(src, dst string, a, b *qasm.Circuit, opt compare.Options) Report {
 			if ch.First > 0 {
 				if ch.Operation == "source gates removed" {
 					msg += fmt.Sprintf(" Source gates %d-%d were removed near compiled gate %d.", ch.SourceFirst, ch.SourceLast, ch.First)
+				} else if ch.First == ch.Last {
+					msg += fmt.Sprintf(" Review compiled gate %d (%s).", ch.First, ch.Operation)
 				} else {
 					msg += fmt.Sprintf(" Review compiled gates %d-%d, starting with %s.", ch.First, ch.Last, ch.Operation)
 				}

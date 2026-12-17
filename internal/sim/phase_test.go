@@ -31,3 +31,15 @@ func TestOpaqueNamesDoNotBecomeBranchMarkers(t *testing.T) {
 		t.Fatal("opaque action ignored")
 	}
 }
+
+func TestCU3HasZeroExtraControlPhase(t *testing.T) {
+	for i := 0; i < 4; i++ {
+		a := run(t, 2, "cu3(.7,.9,.4) q[0],q[1];", i)
+		b := run(t, 2, "cu(.7,.9,.4,0) q[0],q[1];", i)
+		for j := range a {
+			if cmplx.Abs(a[j]-b[j]) > 1e-12 {
+				t.Fatalf("input %d: %v vs %v", i, a, b)
+			}
+		}
+	}
+}

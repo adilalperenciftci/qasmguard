@@ -52,6 +52,22 @@ func TestInsertedGateRange(t *testing.T) {
 		t.Fatal(r, r.Change)
 	}
 }
+
+func TestChangedRangeTrimsEquivalentDecompositions(t *testing.T) {
+	a := "h q[0]; cx q[0],q[1]; c=measure q;"
+	b := "z q[0];\nry(pi/2) q[0];\nx q[1];\nh q[1];\ncz q[0],q[1];\nh q[1];\nc=measure q;"
+	r := check(t, 2, a, b)
+	if r.Status != "different" || r.Change == nil || r.Change.First != 3 || r.Change.Last != 3 || r.Change.Line != 6 {
+		t.Fatal(r, r.Change)
+	}
+}
+
+func TestRemovedGateRange(t *testing.T) {
+	r := check(t, 2, "x q[0]; h q[1]; cx q[0],q[1]; c=measure q;", "x q[0]; cx q[0],q[1]; c=measure q;")
+	if r.Status != "different" || r.Change == nil || r.Change.SourceFirst != 2 || r.Change.SourceLast != 2 || r.Change.Operation != "source gates removed" {
+		t.Fatal(r, r.Change)
+	}
+}
 func TestLargeRandomizedAndRenamed(t *testing.T) {
 	a := "h q[7]; cx q[7],q[2]; ry(.51) q[0];"
 	b := "u2(0,pi) q[1]; h q[4];cz q[1],q[4];h q[4];ry(.51) q[8];gphase(.77);"
