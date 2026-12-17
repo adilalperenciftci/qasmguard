@@ -59,6 +59,17 @@ func render(out io.Writer, format string, r audit.Report) error {
 			fmt.Fprintf(&s, "  |  %d trials  |  seed %d\n95%% upper bound on random-input mismatch probability: %.2f%%", cmp.Trials, cmp.Seed, 100*cmp.Upper95)
 		}
 		s.WriteByte('\n')
+		if cmp.Tolerance != 0 {
+			if cmp.MaxError > 0 || cmp.Columns > 0 || cmp.Trials > 0 {
+				metric := "Max L2"
+				if cmp.Method == "state witnesses" {
+					metric = "Pilot L2"
+				}
+				fmt.Fprintf(&s, "%-10s%.4g  |  tolerance %.4g\n", metric, cmp.MaxError, cmp.Tolerance)
+			} else {
+				fmt.Fprintf(&s, "Tolerance %.4g\n", cmp.Tolerance)
+			}
+		}
 		if cmp.Mapping != nil {
 			fmt.Fprintf(&s, "Map       %v  (source to compiled)\n", cmp.Mapping)
 		}

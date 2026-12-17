@@ -41,6 +41,8 @@ func TestCommands(t *testing.T) {
 	cli(t, 2, "scan", "examples/bell.qasm", "--coupling", "examples/bell.qasm")
 	cli(t, 2, "diff", "examples/bell.qasm", "examples/bell.qasm", "--map", "0,0")
 	cli(t, 2, "scan", "--format", "xml", "examples/bell.qasm")
+	cli(t, 2, "diff", "examples/bell.qasm", "examples/bell.qasm", "--atol", "NaN")
+	cli(t, 0, "diff", "examples/bell.qasm", "examples/bell.qasm", "--atol", "1e-5")
 	cli(t, 0, "--help")
 }
 func TestJSONAndSARIF(t *testing.T) {

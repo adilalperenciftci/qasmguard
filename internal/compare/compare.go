@@ -14,25 +14,28 @@ import (
 )
 
 const (
-	exactLimit = 7
-	tolerance  = 1e-8
-	maxWork    = 1 << 30
+	exactLimit       = 7
+	DefaultTolerance = 1e-8
+	maxWork          = 1 << 30
 )
 
 type Options struct {
-	Mapping []int
-	Seed    uint64
+	Tolerance float64
+	Mapping   []int
+	Seed      uint64
 }
 type Result struct {
-	Status  string  `json:"status"`
-	Method  string  `json:"method"`
-	Reason  string  `json:"reason"`
-	Mapping []int   `json:"mapping,omitempty"`
-	Columns int     `json:"columns,omitempty"`
-	Trials  int     `json:"trials,omitempty"`
-	Seed    uint64  `json:"seed,omitempty"`
-	Upper95 float64 `json:"upper_95,omitempty"`
-	Change  *Change `json:"change,omitempty"`
+	Tolerance float64 `json:"tolerance,omitempty"`
+	MaxError  float64 `json:"max_error,omitempty"`
+	Status    string  `json:"status"`
+	Method    string  `json:"method"`
+	Reason    string  `json:"reason"`
+	Mapping   []int   `json:"mapping,omitempty"`
+	Columns   int     `json:"columns,omitempty"`
+	Trials    int     `json:"trials,omitempty"`
+	Seed      uint64  `json:"seed,omitempty"`
+	Upper95   float64 `json:"upper_95,omitempty"`
+	Change    *Change `json:"change,omitempty"`
 }
 type Change struct {
 	First       int    `json:"first_gate"`
@@ -102,7 +105,14 @@ func unknown(reason string) Result {
 	return Result{Status: "uncertain", Method: "unresolved", Reason: reason}
 }
 
+func ValidTolerance(t float64) bool { return t >= 1e-12 && t <= 1e-3 }
 func Compare(a, b *qasm.Circuit, opt Options) Result {
+	if opt.Tolerance == 0 {
+		opt.Tolerance = DefaultTolerance
+	}
+	if !ValidTolerance(opt.Tolerance) {
+		return unknown("tolerance must be between 1e-12 and 1e-3")
+	}
 	if a.N != b.N {
 		return Result{Status: "different", Method: "interface", Reason: fmt.Sprintf("width changed from %d to %d qubits", a.N, b.N)}
 	}
@@ -147,9 +157,11 @@ func Compare(a, b *qasm.Circuit, opt Options) Result {
 		return Result{Status: "different", Method: "interface", Reason: "terminal measurement destinations changed", Change: &Change{Line: max(1, op.Line), EndLine: max(1, op.Line), File: op.File, Operation: "terminal readout"}}
 	}
 	if n <= exactLimit {
-		return exact(x, y, allowed)
+		return exact(x, y, allowed, opt.Tolerance)
 	}
-	return sampled(x, y, allowed, opt)
+	res := sampled(x, y, allowed, opt)
+	res.Tolerance = opt.Tolerance
+	return res
 }
 func ValidMapping(m []int, n int) bool {
 	if len(m) != n {
@@ -224,7 +236,7 @@ func unitary(p program, d int) ([]complex128, error) {
 	}
 	return u, nil
 }
-func exact(a, b program, allowed [][]bool) Result {
+func exact(a, b program, allowed [][]bool, tol float64) Result {
 	d := 1 << len(allowed)
 	if int64(d*d)*int64(len(a.gates)+len(b.gates)+2) > maxWork {
 		return unknown("full unitary work limit exceeded")
@@ -237,51 +249,51 @@ func exact(a, b program, allowed [][]bool) Result {
 	if err != nil {
 		return unknown(err.Error())
 	}
-	r := Result{Status: "different", Method: "full unitary", Columns: d, Reason: "no permitted permutation gives one common global phase"}
-	pivot := 0
-	for i, z := range u {
-		if cmplx.Abs(z) > cmplx.Abs(u[pivot]) {
-			pivot = i
-		}
-	}
-	best := -1
+	r := Result{Status: "different", Method: "full unitary", Columns: d, Reason: "No wire mapping matches all columns up to global phase", Tolerance: tol, MaxError: math.Inf(1)}
 	var hint []int
-	mappings(allowed, func(m []int) bool {
+	best := -1
+	complete := mappings(allowed, func(m []int) bool {
 		order := indices(m)
-		z := v[order[pivot/d]*d+order[pivot%d]]
-		if cmplx.Abs(z) > 0 {
-			// Pick one phase for the entire matrix, including every input column.
-			g := z / u[pivot]
-			g /= complex(cmplx.Abs(g), 0)
-			match := true
-			for j, col := range order {
-				for i, row := range order {
-					if cmplx.Abs(u[j*d+i]*g-v[col*d+row]) > tolerance {
-						match = false
-						break
-					}
-				}
-				if !match {
-					break
-				}
-			}
-			if match {
-				r.Status = "equivalent"
-				r.Mapping = slices.Clone(m)
-				r.Reason = "all columns agree up to one global phase"
-				return false
+		// The trace inner product selects the phase that minimizes total
+		// squared error. Check the worst column with that same phase.
+		var dot complex128
+		for j, col := range order {
+			for i, row := range order {
+				dot += cmplx.Conj(u[j*d+i]) * v[col*d+row]
 			}
 		}
-		if best < min(256, len(a.gates), len(b.gates)) {
-			score := prefix(a.gates, b.gates, m, 256)
-			if score > best {
-				best = score
-				hint = slices.Clone(m)
-			}
+		g := complex(1, 0)
+		if cmplx.Abs(dot) > 1e-14 {
+			g = dot / complex(cmplx.Abs(dot), 0)
 		}
+		worst := 0.0
+		for j, col := range order {
+			sum := 0.0
+			for i, row := range order {
+				z := g*u[j*d+i] - v[col*d+row]
+				sum += real(z)*real(z) + imag(z)*imag(z)
+			}
+			worst = max(worst, math.Sqrt(sum))
+		}
+		if worst <= tol {
+			r.Status = "equivalent"
+			r.Reason = "All columns agree up to one global phase"
+			r.Mapping = slices.Clone(m)
+			r.MaxError = worst
+			return false
+		}
+		score := prefix(a.gates, b.gates, m, 256)
+		if worst < r.MaxError-1e-12 || math.Abs(worst-r.MaxError) <= 1e-12 && score > best {
+			best = score
+			hint = slices.Clone(m)
+		}
+		r.MaxError = min(worst, r.MaxError)
 		return true
 	})
 	if r.Status == "different" {
+		if !complete || hint == nil && d > 1 {
+			return unknown("wire search incomplete")
+		}
 		r.Change = localize(a, b, hint)
 	}
 	return r

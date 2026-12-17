@@ -15,7 +15,7 @@ import (
 const usage = `qasmguard scans local OpenQASM circuits.
 
   qasmguard scan file.qasm [--coupling map.json]
-  qasmguard diff source.qasm compiled.qasm [--map 1,0] [--seed 42]
+  qasmguard diff source.qasm compiled.qasm [--map 1,0] [--seed 42] [--atol 1e-8]
   qasmguard explain RULE
 
 Use --format text, json or sarif. Flags can follow file names.
@@ -65,6 +65,12 @@ func parseArgs(args []string) (arguments, error) {
 			a.format = v
 		case key == "--coupling" && a.cmd == "scan":
 			a.graph = v
+		case key == "--atol" && a.cmd == "diff":
+			tol, err := strconv.ParseFloat(v, 64)
+			if err != nil || !compare.ValidTolerance(tol) {
+				return a, fmt.Errorf("--atol needs a value between 1e-12 and 1e-3")
+			}
+			a.opt.Tolerance = tol
 		case key == "--seed" && a.cmd == "diff":
 			seed, err := strconv.ParseUint(v, 10, 64)
 			if err != nil || seed == 0 {

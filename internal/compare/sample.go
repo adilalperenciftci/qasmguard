@@ -26,7 +26,7 @@ func normalize(v []complex128) {
 
 // Permutation-invariant inputs commute with every relabeling. The output
 // marginals can therefore rule out candidate wire pairs before random trials.
-func constrain(a, b program, allowed [][]bool, x, y []complex128) error {
+func constrain(a, b program, allowed [][]bool, x, y []complex128, tol float64) error {
 	n := len(allowed)
 	rng := rand.New(rand.NewPCG(9, 13))
 	w := make([]complex128, n+1)
@@ -51,7 +51,7 @@ func constrain(a, b program, allowed [][]bool, x, y []complex128) error {
 	for i := range allowed {
 		prob, purity := sim.Marginal(x, i)
 		for j := range allowed[i] {
-			if math.Abs(p[j]-prob) > 1e-6 || math.Abs(l[j]-purity) > 1e-6 {
+			if math.Abs(p[j]-prob) > max(1e-6, 4*tol) || math.Abs(l[j]-purity) > max(1e-6, 4*tol) {
 				allowed[i][j] = false
 			}
 		}
@@ -100,33 +100,33 @@ func positional(a, b program, allowed [][]bool) []int {
 	return m
 }
 
-func trial(a, b program, order []int, rng *rand.Rand, x, y []complex128, phase *complex128) (bool, error) {
+func trial(a, b program, order []int, rng *rand.Rand, x, y []complex128, phase *complex128) (float64, error) {
 	randomState(rng, x)
 	for i, j := range order {
 		y[j] = x[i]
 	}
 	if err := a.run(x); err != nil {
-		return false, err
+		return 0, err
 	}
 	if err := b.run(y); err != nil {
-		return false, err
+		return 0, err
 	}
 	if *phase == 0 {
 		var dot complex128
 		for i, j := range order {
 			dot += cmplx.Conj(x[i]) * y[j]
 		}
-		if cmplx.Abs(dot) < .5 {
-			return false, nil
+		*phase = 1
+		if cmplx.Abs(dot) > 1e-14 {
+			*phase = dot / complex(cmplx.Abs(dot), 0)
 		}
-		*phase = dot / complex(cmplx.Abs(dot), 0)
 	}
 	var distance float64
 	for i, j := range order {
 		z := x[i]*(*phase) - y[j]
 		distance += real(z)*real(z) + imag(z)*imag(z)
 	}
-	return distance <= tolerance*tolerance, nil
+	return math.Sqrt(distance), nil
 }
 
 func sampled(a, b program, allowed [][]bool, opt Options) Result {
@@ -142,6 +142,7 @@ func sampled(a, b program, allowed [][]bool, opt Options) Result {
 	var selected, hint []int
 	var err error
 	tried := 0
+	best := math.Inf(1)
 	propose := func(m []int) bool {
 		if remaining <= 0 || tried >= 64 {
 			return false
@@ -153,8 +154,13 @@ func sampled(a, b program, allowed [][]bool, opt Options) Result {
 		}
 		// A fixed pilot vector selects a map. The reported trials use fresh draws.
 		var phase complex128
-		var ok bool
-		ok, err = trial(a, b, indices(m), rand.New(rand.NewPCG(5, 7)), x, y, &phase)
+		var distance float64
+		distance, err = trial(a, b, indices(m), rand.New(rand.NewPCG(5, 7)), x, y, &phase)
+		ok := distance <= opt.Tolerance
+		if distance < best {
+			best = distance
+			hint = slices.Clone(m)
+		}
 		if ok {
 			selected = slices.Clone(m)
 		}
@@ -172,7 +178,7 @@ func sampled(a, b program, allowed [][]bool, opt Options) Result {
 		if remaining < 0 {
 			return unknown("wire search work limit exceeded")
 		}
-		if err := constrain(a, b, allowed, x, y); err != nil {
+		if err := constrain(a, b, allowed, x, y, opt.Tolerance); err != nil {
 			return unknown(err.Error())
 		}
 		complete := mappings(allowed, func(m []int) bool {
@@ -188,7 +194,10 @@ func sampled(a, b program, allowed [][]bool, opt Options) Result {
 			if !complete {
 				return unknown("wire search limit exceeded, supply --map")
 			}
-			return Result{Status: "different", Method: "state witnesses", Reason: "no allowed mapping passed the state comparisons", Change: localize(a, b, hint)}
+			if tried == 0 {
+				best = 0
+			}
+			return Result{Status: "different", Method: "state witnesses", MaxError: best, Reason: "No allowed mapping passed the state comparisons", Change: localize(a, b, hint)}
 		}
 	}
 	draws := min(trials, int(remaining))
@@ -202,15 +211,17 @@ func sampled(a, b program, allowed [][]bool, opt Options) Result {
 	rng := rand.New(rand.NewPCG(seed, 0xa0761d6478bd642f))
 	order := indices(selected)
 	var phase complex128
+	worst := 0.0
 	for i := 0; i < draws; i++ {
-		ok, err := trial(a, b, order, rng, x, y, &phase)
+		distance, err := trial(a, b, order, rng, x, y, &phase)
 		if err != nil {
 			return unknown(err.Error())
 		}
-		if !ok {
+		worst = max(worst, distance)
+		if distance > opt.Tolerance {
 			return unknown(fmt.Sprintf("selected mapping failed independent trial %d, seed %d", i+1, seed))
 		}
 	}
-	return Result{Status: "probably_equivalent", Method: "random states", Reason: "all independent inputs agree up to one global phase",
+	return Result{Status: "probably_equivalent", Method: "random states", MaxError: worst, Reason: "All independent inputs agree up to one global phase",
 		Trials: draws, Seed: seed, Mapping: selected, Upper95: 1 - math.Pow(.05, 1/float64(draws))}
 }
