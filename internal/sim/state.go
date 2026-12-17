@@ -22,6 +22,10 @@ func Norm(v []complex128) float64 {
 
 // Marginal returns Pr(1) and Tr(rho^2) after tracing out every other wire.
 func Marginal(v []complex128, q int) (float64, float64) {
+	p0, p1, cross := reduced(v, q)
+	return p1, p0*p0 + p1*p1 + 2*squared(cross)
+}
+func reduced(v []complex128, q int) (float64, float64, complex128) {
 	mask := 1 << q
 	var p0, p1 float64
 	var cross complex128
@@ -33,7 +37,7 @@ func Marginal(v []complex128, q int) (float64, float64) {
 			cross += a * cmplx.Conj(b)
 		}
 	}
-	return p1, p0*p0 + p1*p1 + 2*squared(cross)
+	return p0, p1, cross
 }
 
 type pair [4]complex128

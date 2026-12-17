@@ -55,3 +55,19 @@ func TestTerminalReadoutAvoidsExponentialBranches(t *testing.T) {
 		}
 	}
 }
+
+func TestMeasurementDoesNotCreateAnEmptyBranch(t *testing.T) {
+	c := circuit(t, 1, "c[0]=measure q[0];")
+	p, err := Distribution(c, []complex128{0, 1 - 1e-13})
+	if err != nil || len(p) != 1 || p["1"] != 1 {
+		t.Fatal(p, err)
+	}
+}
+
+func TestRepeatedMeasurementsSumByFinalWord(t *testing.T) {
+	c := circuit(t, 2, "h q; c=measure q; reset q[0]; c[0]=measure q[0];")
+	p, err := Distribution(c, nil)
+	if err != nil || len(p) != 2 || math.Abs(p["00"]-.5) > 1e-10 || math.Abs(p["10"]-.5) > 1e-10 {
+		t.Fatal(p, err)
+	}
+}

@@ -47,7 +47,6 @@ func (b *branch) project(o qasm.Op, one bool, prob float64) {
 		b.bits[o.Bit] = one
 	}
 	b.last[o.Q[0]] = -1
-	b.weight *= prob
 }
 
 // Final follows measurement and reset outcomes separately. Mixing the states
@@ -141,9 +140,13 @@ func evolve(c *qasm.Circuit, input []complex128, hist map[string]float64) ([]Wir
 				b.pc = o.Jump
 			case "measure", "reset":
 				q := o.Q[0]
-				p1, _ := Marginal(b.v, q)
-				p1 = max(0, min(1, p1))
-				p0 := 1 - p1
+				// Sum both subspaces. Subtracting from one can turn roundoff
+				// on a deterministic outcome into an empty second branch.
+				p0, p1, _ := reduced(b.v, q)
+				norm := p0 + p1
+				if math.IsNaN(norm) || math.Abs(norm-1) > 1e-8 {
+					return nil, fmt.Errorf("state norm drifted to %.10g before line %d", norm, o.Line)
+				}
 				switch {
 				case p1 < 1e-14:
 					b.project(o, false, p0)
@@ -155,6 +158,8 @@ func evolve(c *qasm.Circuit, input []complex128, hist map[string]float64) ([]Wir
 						return nil, fmt.Errorf("branch budget exceeded at line %d", o.Line)
 					}
 					alt := branch{b.pc, slices.Clone(b.v), slices.Clone(b.bits), slices.Clone(b.last), b.weight}
+					alt.weight *= p1 / norm
+					b.weight *= p0 / norm
 					alt.project(o, true, p1)
 					pending = append(pending, alt)
 					b.project(o, false, p0)
