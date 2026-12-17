@@ -1,0 +1,42 @@
+# Copy to .github/workflows/qasmguard.yml in a checkout of this repository.
+# SARIF upload on a private repository requires GitHub Code Security.
+name: Review a local circuit
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - name: Test and build
+        run: |
+          go test -count=1 ./...
+          go build -trimpath -o qasmguard .
+      - name: Scan the example
+        id: scan
+        shell: bash
+        run: |
+          status=0
+          ./qasmguard scan examples/bell.qasm --coupling examples/line.json --format sarif > qasmguard.sarif || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          test "$status" -lt 2
+      - name: Upload the report
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: qasmguard.sarif
+          category: qasmguard
+      - name: Fail on findings
+        if: steps.scan.outputs.status == '1'
+        run: exit 1
