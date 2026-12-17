@@ -73,6 +73,12 @@ ready:
 		}
 		n = end + 2
 		l.tok.kind = 's'
+	case len(s) >= 2 && s[0] == '0' && strings.ContainsRune("bBoOxX", rune(s[1])):
+		n = 2
+		for n < len(s) && strings.ContainsRune("0123456789abcdefABCDEF_", rune(s[n])) {
+			n++
+		}
+		l.tok.kind = 'n'
 	case digit(s[0]) || s[0] == '.':
 		n = 0
 		for n < len(s) && digit(s[n]) {

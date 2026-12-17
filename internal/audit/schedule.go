@@ -82,6 +82,10 @@ func schedule(r *Report, c *qasm.Circuit, g Graph) {
 	}
 	floor, maximum, depth := 0, 0, 0
 	for _, o := range c.Ops {
+		if o.Opaque {
+			floor = maximum + 1
+			continue
+		}
 		// A branch is a scheduling fence. Do not merge its mutually exclusive arms.
 		switch o.Name {
 		case "if":

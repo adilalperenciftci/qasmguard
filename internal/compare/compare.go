@@ -57,6 +57,9 @@ func prepare(c *qasm.Circuit) (program, error) {
 	}
 	written := make([]bool, c.Bits)
 	for _, o := range c.Ops {
+		if o.Opaque {
+			return p, fmt.Errorf("opaque gate %s at line %d", o.Name, o.Line)
+		}
 		switch o.Name {
 		case "barrier", "delay":
 			continue
@@ -71,7 +74,7 @@ func prepare(c *qasm.Circuit) (program, error) {
 			p.readout[q] = o.Bit
 			p.measurements = append(p.measurements, o)
 		default:
-			if o.Opaque || !o.Gate() {
+			if !o.Gate() {
 				return p, fmt.Errorf("cannot compare %s as a unitary at line %d", o.Name, o.Line)
 			}
 			for _, q := range o.Q {

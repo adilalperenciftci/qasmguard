@@ -190,6 +190,20 @@ func Apply(v []complex128, o qasm.Op) error {
 	if err != nil {
 		return err
 	}
+	// U in OpenQASM 3 differs from the usual U3 parameterization by
+	// exp(i theta/2). The 2.0 Euler forms carry exp(-i (phi+lambda)/2).
+	// A control turns this phase into a relative phase.
+	if name == "U" || name == "u3" || name == "u2" {
+		a := o.Params
+		angle := -a[len(a)-2]/2 - a[len(a)-1]/2
+		if name == "U" && o.Modern {
+			angle = a[0] / 2
+		}
+		g := phase(angle)
+		for i := range m {
+			m[i] *= g
+		}
+	}
 	if o.Inverse {
 		m = m.adjoint()
 	}

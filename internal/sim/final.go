@@ -56,6 +56,11 @@ func Final(c *qasm.Circuit) ([]Wire, error) {
 	if c.N > MaxQubits {
 		return nil, fmt.Errorf("%d qubits exceed the simulation limit of %d", c.N, MaxQubits)
 	}
+	for _, op := range c.Ops {
+		if op.Opaque {
+			return nil, fmt.Errorf("line %d: opaque gate %s has no matrix", op.Line, op.Name)
+		}
+	}
 	size := 1 << c.N
 	first := branch{v: make([]complex128, size), bits: make([]bool, c.Bits), last: make([]int, c.N), weight: 1}
 	first.v[0] = 1

@@ -35,6 +35,15 @@ func (p *parser) expression(vars map[string]int, minPrec, depth int) *expr {
 		a.op = "u" + t.text
 		a.depth = a.x.depth + 1
 	case t.kind == 'n':
+		if baseLiteral(t.text) {
+			p.modern()
+			v, err := strconv.ParseUint(t.text, 0, 53)
+			if err != nil {
+				fail(t.Position, "invalid integer %.64q", t.text)
+			}
+			a.value = float64(v)
+			break
+		}
 		v, err := strconv.ParseFloat(t.text, 64)
 		if err != nil {
 			fail(t.Position, "invalid number %.64q", t.text)

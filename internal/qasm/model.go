@@ -76,6 +76,7 @@ type Op struct {
 	Jump            int
 	Unit            string
 	Opaque, Inverse bool
+	Modern          bool // OpenQASM 3 changes the phase convention for U.
 	Controls        int
 	Negative        uint64
 }

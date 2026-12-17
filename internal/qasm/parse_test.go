@@ -128,6 +128,11 @@ func FuzzParse(f *testing.F) {
 		f.Add(src)
 	}
 	f.Fuzz(func(t *testing.T, src string) {
+		// Exercise statement-level mutations even after damage to a header.
+		if len(src) < 65536 && !strings.Contains(src, "OPENQASM") {
+			_, _ = Parse("OPENQASM 2.0; qreg q[2]; creg c[2]; " + src)
+			_, _ = Parse("OPENQASM 3; qubit[2] q; bit[2] c; " + src)
+		}
 		c, err := Parse(src)
 		if err != nil {
 			return

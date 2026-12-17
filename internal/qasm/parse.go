@@ -86,6 +86,10 @@ func (p *parser) spend(n int, at Position) {
 	}
 }
 func (p *parser) emit(o Op) {
+	o.Modern = p.c.Version == 3
+	if o.Cond != nil {
+		p.refs -= o.Cond.Size
+	}
 	p.refs -= len(o.Q) + len(o.Params) + 1
 	if len(p.c.Ops) >= MaxOps || p.refs < 0 {
 		fail(o.Position, "too many operations or arguments")
@@ -112,8 +116,19 @@ func (p *parser) source(src, file, subdir string, depth int) {
 		}
 		p.next()
 		p.expect(";")
+		if p.c.Version == 2 && p.tok.kind == 0 {
+			fail(p.tok.Position, "missing program body")
+		}
+		if p.c.Version == 2 {
+			delete(p.constants, "tau")
+			delete(p.constants, "euler")
+		}
 	}
 	for p.tok.kind != 0 {
+		if p.c.Version == 2 && p.defs[p.tok.text] != nil {
+			p.call()
+			continue
+		}
 		switch p.tok.text {
 		case "include":
 			p.next()
@@ -206,7 +221,10 @@ func (p *parser) declare() {
 		name = p.id()
 	}
 	p.unique(name)
-	p.expect(";")
+	initialize := kind.text == "bit" && p.take("=")
+	if !initialize {
+		p.expect(";")
+	}
 	if n < 1 || n > MaxWires || p.c.N+p.c.Bits+n > MaxWires {
 		fail(name.Position, "invalid register size or wire budget exceeded")
 	}
@@ -220,6 +238,11 @@ func (p *parser) declare() {
 		p.b[name.text] = r
 		p.c.Cregs = append(p.c.Cregs, r)
 		p.c.Bits += n
+		if initialize {
+			at := p.tok.Position
+			p.expect("measure")
+			p.measure(at, p.operand(true), operand{r.Start, r.Size, true})
+		}
 	}
 }
 
@@ -242,21 +265,28 @@ func (p *parser) operand(quantum bool) operand {
 	if !p.take("[") {
 		return operand{r.Start, r.Size, true}
 	}
-	idx := p.integer()
+	idx := p.constant()
 	p.expect("]")
-	if idx >= r.Size {
-		if quantum {
-			wrongWire(t.Position, "%s[%d] is outside the declared width %d", r.Name, idx, r.Size)
-		}
-		fail(t.Position, "bit index %d exceeds width %d", idx, r.Size)
+	if math.Trunc(idx) != idx {
+		fail(t.Position, "expected an integer index")
 	}
-	return operand{r.Start + idx, 1, false}
+	if idx < 0 || idx >= float64(r.Size) {
+		if quantum {
+			wrongWire(t.Position, "%s[%.16g] is outside the declared width %d", r.Name, idx, r.Size)
+		}
+		fail(t.Position, "bit index %.16g exceeds width %d", idx, r.Size)
+	}
+	return operand{r.Start + int(idx), 1, false}
 }
 func (p *parser) statement(depth int) {
 	if depth >= maxDepth {
 		fail(p.tok.Position, "condition nesting limit")
 	}
 	at := p.tok.Position
+	if p.c.Version == 2 && p.defs[p.tok.text] != nil {
+		p.call()
+		return
+	}
 	switch p.tok.text {
 	case "if":
 		p.branch(depth)
@@ -343,6 +373,9 @@ func (p *parser) measure(at Position, q, b operand) {
 		p.emit(Op{Position: at, Name: "measure", Q: []int{q.start + i}, Bit: bit})
 	}
 }
+func baseLiteral(s string) bool {
+	return len(s) > 1 && s[0] == '0' && strings.ContainsRune("bBoOxX", rune(s[1]))
+}
 func (p *parser) branch(depth int) {
 	at := p.next().Position
 	p.expect("(")
@@ -359,8 +392,23 @@ func (p *parser) branch(depth int) {
 		}
 		p.next()
 		t := p.next()
-		if _, ok := val.SetString(t.text, 10); t.kind != 'n' || !ok || val.Sign() < 0 {
-			fail(t.Position, "invalid condition value")
+		if t.text == "true" || t.text == "false" {
+			p.modern()
+			if b.n != 1 {
+				fail(t.Position, "a Boolean needs one bit")
+			}
+			if t.text == "false" {
+				val.SetInt64(0)
+			}
+		} else {
+			base := 10
+			if baseLiteral(t.text) {
+				p.modern()
+				base = 0
+			}
+			if _, ok := val.SetString(t.text, base); t.kind != 'n' || !ok || val.Sign() < 0 {
+				fail(t.Position, "invalid condition value")
+			}
 		}
 	} else {
 		p.modern()
@@ -392,8 +440,7 @@ func (p *parser) branch(depth int) {
 		}
 	}
 	block()
-	if p.take("else") {
-		p.modern()
+	if p.c.Version == 3 && p.take("else") {
 		j := len(p.c.Ops)
 		p.emit(Op{Position: at, Name: "else"})
 		p.c.Ops[i].Jump = j + 1
